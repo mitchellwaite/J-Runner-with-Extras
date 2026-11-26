@@ -1412,11 +1412,18 @@ namespace JRunner.Nand
 
         public byte[] ExtractFileSystemFile(string file)
         {
-            IDictionary<string, byte[]> files = ExtractFileSystemFiles(new string[] { file });
-            byte[] result;
-            return files.TryGetValue(file, out result) ? result : null;
+            try
+            {
+                IDictionary<string, byte[]> files = ExtractFileSystemFiles(new string[] { file });
+                byte[] result;
+                return files.TryGetValue(file, out result) ? result : null;
+            }
+            catch(Exception ex)
+            {
+                if (variables.debugMode) Console.WriteLine(ex.ToString());
+                return null;
+            }
         }
-
         // Preserve the original public method name for existing callers.
         public byte[] exctractFSfile(string file)
         {
