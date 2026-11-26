@@ -416,6 +416,38 @@ namespace JRunner.Classes
                 }
                 variables.copiedSMC = true;
             }
+            else if ((_ttype == variables.hacktypes.glitch2 || _ttype == variables.hacktypes.glitch2m) && _rgh3)
+            {
+                if (_ctype.ID == 1 || _ctype.ID == 12)
+                {
+                    File.Copy(variables.xepath + "SMC_RGH3_TRINITY.bin", variables.xepath + "SMC.bin", true);
+                }
+                else if (_ctype.ID == 9 || _ctype.ID == 10 || _ctype.ID == 11)
+                {
+                    File.Copy(variables.xepath + "SMC_RGH3_CORONA.bin", variables.xepath + "SMC.bin", true);
+                }
+                else
+                {
+                    // Phat RGH3 has a few more choices than slim
+                    if (MainForm.mainForm.xPanel.getRgh3Mhz() == "27")
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_PHAT_27.bin", variables.xepath + "SMC.bin", true);
+                    }
+                    else if (MainForm.mainForm.xPanel.getRgh3Mhz() == "10")
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_PHAT_10.bin", variables.xepath + "SMC.bin", true);
+                    }
+                    else if (_ctype.ID == 2 || _ctype.ID == 3 || _ctype.ID == 13 || _ctype.ID == 14)
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_FALCON_OC.bin", variables.xepath + "SMC.bin", true);
+                    }
+                    else if (_ctype.ID == 4 || _ctype.ID == 5 || _ctype.ID == 6)
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_JASPER_OC.bin", variables.xepath + "SMC.bin", true);
+                    }
+                }
+                variables.copiedSMC = true;
+            }
             else
             {
                 variables.copiedSMC = false;
@@ -514,6 +546,38 @@ namespace JRunner.Classes
                 else if (_ctype.ID == 9 || _ctype.ID == 10 || _ctype.ID == 11)
                 {
                     File.Copy(variables.xepath + "CORONA_SMC+.bin", variables.xepath + "SMC.bin", true);
+                }
+                variables.copiedSMC = true;
+            }
+            else if ((_ttype == variables.hacktypes.glitch2 || _ttype == variables.hacktypes.glitch2m) && _rgh3)
+            {
+                if (_ctype.ID == 1 || _ctype.ID == 12)
+                {
+                    File.Copy(variables.xepath + "SMC_RGH3_TRINITY.bin", variables.xepath + "SMC.bin", true);
+                }
+                else if (_ctype.ID == 9 || _ctype.ID == 10 || _ctype.ID == 11)
+                {
+                    File.Copy(variables.xepath + "SMC_RGH3_CORONA.bin", variables.xepath + "SMC.bin", true);
+                }
+                else
+                {
+                    // Phat RGH3 has a few more choices than slim
+                    if (MainForm.mainForm.xPanel.getRgh3Mhz() == "27")
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_PHAT_27.bin", variables.xepath + "SMC.bin", true);
+                    }
+                    else if (MainForm.mainForm.xPanel.getRgh3Mhz() == "10")
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_PHAT_10.bin", variables.xepath + "SMC.bin", true);
+                    }
+                    else if (_ctype.ID == 2 || _ctype.ID == 3 || _ctype.ID == 13 || _ctype.ID == 14)
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_FALCON_OC.bin", variables.xepath + "SMC.bin", true);
+                    }
+                    else if (_ctype.ID == 4 || _ctype.ID == 5 || _ctype.ID == 6)
+                    {
+                        File.Copy(variables.xepath + "SMC_RGH3_JASPER_OC.bin", variables.xepath + "SMC.bin", true);
+                    }
                 }
                 variables.copiedSMC = true;
             }
@@ -798,26 +862,6 @@ namespace JRunner.Classes
             return result;
         }
 
-        private bool postBuildActionsAreRequired()
-        {
-            //
-            // So far, the following image types require post-build actions
-            // any others should be added here to prevent errors and file conflicts
-            //
-            // 1) XDKBuild glitch2m images (we need to inject the SC)
-            // 2) Any type of RGH3 image
-            //
-
-            if( (_xdkbuild && _ttype == variables.hacktypes.glitch2m) || _rgh3)
-            {
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
-
         public void build()
         {
             success = false;
@@ -843,6 +887,12 @@ namespace JRunner.Classes
             }
 
             arguments = "-t " + _ttype;
+
+            if ((_ttype == variables.hacktypes.glitch2 || _ttype == variables.hacktypes.glitch2m) && _rgh3)
+            {
+                // Tell XeBuild to inject the CB_X
+                arguments += " -cbx";
+            }
 
             // For consoles with a big enough flashfs, use a different ini
             // with the entire flashfs contained within
@@ -933,7 +983,7 @@ namespace JRunner.Classes
             pProcess.StartInfo.RedirectStandardInput = true;
             pProcess.StartInfo.RedirectStandardOutput = true;
             pProcess.StartInfo.CreateNoWindow = true;
-            if (!postBuildActionsAreRequired()) pProcess.Exited += new EventHandler(xeExit);
+            pProcess.Exited += new EventHandler(xeExit);
             //pProcess.OutputDataReceived += new System.Diagnostics.DataReceivedEventHandler(DataReceived);
             //pProcess.Exited += new EventHandler(xe_Exited);
             //pProcess.OutputDataReceived += new System.Diagnostics.DataReceivedEventHandler(process_OutputDataReceived);
@@ -951,10 +1001,7 @@ namespace JRunner.Classes
                         Console.WriteLine(e.Data);
                         if (e.Data != null && e.Data.Contains("image built")) {
                             success = true;
-                            if (!postBuildActionsAreRequired())
-                            {
-                                variables.xefinished = true;
-                            }
+                            variables.xefinished = true;
                         }
                     }
                 };
@@ -966,38 +1013,6 @@ namespace JRunner.Classes
                 if (pProcess.HasExited)
                 {
                     pProcess.CancelOutputRead();
-                }
-
-                //
-                // Any post-build actions on success here
-                //
-                // Ensure the postBuildActionsAreRequired
-                // function is updated if anything is added
-                //
-                if (success && postBuildActionsAreRequired())
-                {
-                    if (_xdkbuild && _rgh3)
-                    {
-                        MainForm.mainForm.XDKbuild.create(boardtype, true);
-                        MainForm.mainForm.rgh3Build.create(_ctype.Text, "00000000000000000000000000000000", true);
-                    }
-                    else if (_xdkbuild && _ttype == variables.hacktypes.glitch2m)
-                    {
-                        MainForm.mainForm.XDKbuild.create(boardtype);
-                    }
-                    else if (_ttype == variables.hacktypes.glitch2m && _rgh3)
-                    {
-                        MainForm.mainForm.rgh3Build.create(_ctype.Text, "00000000000000000000000000000000", true);
-                    }    
-                    else if (_rgh3)
-                    {
-                        MainForm.mainForm.rgh3Build.create(_ctype.Text, _cpukey, true);
-                    }
-                    else
-                    {
-                        variables.xefinished = true;
-                        MainForm.mainForm.xPanel.xeExitActual();
-                    }
                 }
             }
             catch (Exception objException)
@@ -1051,7 +1066,7 @@ namespace JRunner.Classes
                         if (e.Data != null && e.Data.Contains("image built"))
                         {
                             success = true;
-                            if (!(_xdkbuild && _ttype != variables.hacktypes.devgl) && !_rgh3) variables.xefinished = true;
+                            variables.xefinished = true;
                         }
                     }
                 };

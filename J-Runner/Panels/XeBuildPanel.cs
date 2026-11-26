@@ -1387,7 +1387,7 @@ namespace JRunner.Panels
                 string[] filesa = { "kv.bin", "smc.bin", "smc_config.bin" };
                 foreach (string file in filesa)
                 {
-                    if (file == "smc.bin" && (chkCleanSMC.Checked || chkCR4.Checked || chkSMCP.Checked || rbtnJtag.Checked)) // Options that put in an SMC
+                    if (file == "smc.bin" && (chkCleanSMC.Checked || chkCR4.Checked || chkSMCP.Checked || rbtnJtag.Checked || chkRgh3.Checked)) // Options that put in an SMC
                     {
                         // Skip because we put our own SMC in
                     }
