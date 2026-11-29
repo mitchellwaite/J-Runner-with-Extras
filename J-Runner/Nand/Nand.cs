@@ -347,8 +347,21 @@ namespace JRunner.Nand
                 SMC = null;
 
                 #region keyvault
+
+                byte[] kv_start = new byte[4], kv_len = new byte[4];
+                int kv_start_int = 0, kv_len_int = 0;
+
+                Buffer.BlockCopy(image, 0x60, kv_len, 0, 4);
+                Buffer.BlockCopy(image, 0x6c, kv_start, 0, 4);
+
+                kv_start_int = Oper.ByteArrayToInt(kv_start);
+                kv_len_int = Oper.ByteArrayToInt(kv_len);
+
+                if (kv_start_int == 0) { kv_start_int = 0x4000; }
+                if (kv_len_int == 0) { kv_len_int = 0x4000; }
+
                 Keyvault = new byte[0x4000];
-                Buffer.BlockCopy(image, 0x4000, Keyvault, 0, 0x4000);
+                Buffer.BlockCopy(image, kv_start_int, Keyvault, 0, kv_len_int);
                 _rawkv = Keyvault;
                 if (variables.extractfiles) Oper.savefile(Keyvault, "output\\KV_en.bin");
                 Keyvault = null;
