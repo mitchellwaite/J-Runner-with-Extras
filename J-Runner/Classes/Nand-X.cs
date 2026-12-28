@@ -22,8 +22,9 @@ namespace JRunner
         //private static UsbDevice MyUsbDevice;
         private static UsbDeviceFinder NANDX = new UsbDeviceFinder(0xFFFF, 0x0004);
         private static UsbDeviceFinder JRP = new UsbDeviceFinder(0x11d4, 0x8338);
-        private int timeout = 1000;
+        private int timeout = 2000;
         private bool jrp = false;
+        private bool mtx = false;
         public static bool InUse = false;
 
         enum Commands : byte
@@ -214,7 +215,52 @@ namespace JRunner
                 while (ec != ErrorCode.Success && tries < 5);
             }
             else return false;
+
+            // Matrix has the same VID/PID as NAND-X, but reports version 1
+            mtx = !jrp && ec == ErrorCode.Success && readBuffer[0] == 0x01;
             return true;
+        }
+
+        /// <summary>
+        /// Checks if the connected device is a Matrix. Returns null if it couldn't be checked
+        /// </summary>
+        public bool? isMatrix()
+        {
+            lock (MainForm._object)
+            {
+                UsbDevice MyUsbDevice = null;
+                try
+                {
+                    MyUsbDevice = OpenDevice();
+                    if (MyUsbDevice == null)
+                    {
+                        return null;
+                    }
+
+                    UsbEndpointReader reader = MyUsbDevice.OpenEndpointReader(ReadEndpointID.Ep02);
+                    byte[] readBuffer;
+                    ErrorCode ec;
+                    int bytesRead;
+                    if (!ArmVersion(MyUsbDevice, reader, out readBuffer, out ec, out bytesRead) || ec != ErrorCode.Success)
+                    {
+                        return null;
+                    }
+                    return mtx;
+                }
+                catch (Exception ex)
+                {
+                    if (variables.debugMode) Console.WriteLine(ex.ToString());
+                    return null;
+                }
+                finally
+                {
+                    // Closing clears InUse, so only do it if we opened the device
+                    if (MyUsbDevice != null)
+                    {
+                        CloseDevice(MyUsbDevice);
+                    }
+                }
+            }
         }
 
         private bool FlashConfig(UsbDevice dev, UsbEndpointReader reader, out byte[] readBuffer, out ErrorCode ec, out int bytesRead)
@@ -791,7 +837,18 @@ namespace JRunner
                 if (ec != ErrorCode.Success) Console.WriteLine(ec.ToString());
                 //if (bytesRead == 0) throw new Exception(string.Format("{0}:No more bytes!", ec));
 
-                if (!jrp)
+                if (mtx)
+                {
+                    if (ec != ErrorCode.Success)
+                    {
+                        return false;
+                    }
+
+                    // Matrix can drop the status request if its length is the same as the block's
+                    buffer[4] = 4;
+                    buffer[5] = 0;
+                }
+                else if (!jrp) // JR-P and Matrix write the block as it arrives
                 {
                     packet.Request = (byte)Commands.SPI;
                     if (variables.debugMode) Console.WriteLine("SPI");
@@ -800,6 +857,7 @@ namespace JRunner
             }
             else return false;
 
+            int statusTimeout = mtx ? timeout : 10;
             int counter = 0;
             while (counter < 5)
             {
@@ -807,7 +865,7 @@ namespace JRunner
                 if (variables.debugMode) Console.WriteLine("FlashDataStatus");
                 if (dev.ControlTransfer(ref packet, buffer, 8, out lengthTransfered))
                 {
-                    ec = reader.Read(readBuffer, 0, 0x4, 10, out bytesRead);
+                    ec = reader.Read(readBuffer, 0, 0x4, statusTimeout, out bytesRead);
                     //if (ec != ErrorCode.Success) Console.WriteLine(ec.ToString());
                     //if (bytesRead == 0) throw new Exception(string.Format("{0}:No more bytes!", ec));
                 }
@@ -822,6 +880,12 @@ namespace JRunner
                     }
                     break;
                 }
+            }
+
+            if (mtx && ec != ErrorCode.Success)
+            {
+                Console.WriteLine(ec.ToString());
+                return false;
             }
             return true;
         }
@@ -1290,8 +1354,20 @@ namespace JRunner
                 MyUsbDevice = OpenDevice();
 
                 if (MyUsbDevice == null) { Console.WriteLine("Device Not Found"); return Errors.DeviceNotFound; }
-                if (!jrp) { return xsvfwrite(filename, MyUsbDevice); }
                 UsbEndpointReader reader = MyUsbDevice.OpenEndpointReader(ReadEndpointID.Ep02);
+                if (!jrp)
+                {
+                    byte[] version;
+                    ErrorCode ec;
+                    int bytesRead;
+                    ArmVersion(MyUsbDevice, reader, out version, out ec, out bytesRead);
+
+                    // Matrix uses the same XSVF commands as JR-P
+                    if (!mtx)
+                    {
+                        return xsvfwrite(filename, MyUsbDevice);
+                    }
+                }
                 UsbEndpointWriter writer = MyUsbDevice.OpenEndpointWriter(WriteEndpointID.Ep05);
                 Console.WriteLine("USB XSVF Player Initialized");
 

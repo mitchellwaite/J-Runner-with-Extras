@@ -57,6 +57,7 @@ namespace JRunner
         public xdkbuild XDKbuild = new xdkbuild();
         public rgh3build rgh3Build = new rgh3build();
         private NandX nandx = new NandX();
+        private bool mtxDetected = false;
         private DemoN demon = new DemoN();
         private Panels.NandInfo nandInfo = new Panels.NandInfo();
         private Panels.NandTools nTools = new Panels.NandTools();
@@ -320,16 +321,9 @@ namespace JRunner
                     {
                         if (devic.Pid == 0x0004 && devic.Vid == 0xFFFF) // NAND-X
                         {
-                            if (variables.mtxUsbMode)
-                            {
-                                nTools.setImage(Properties.Resources.mtx);
-                            }
-                            else
-                            {
-                                nTools.setImage(Properties.Resources.NANDX);
-                            }
                             nANDXToolStripMenuItem.Visible = true;
                             device = DEVICE.NAND_X;
+                            detectMtx();
                         }
                         else if (devic.Pid == 0x8338 && devic.Vid == 0x11D4) // JR-Programmer
                         {
@@ -360,6 +354,66 @@ namespace JRunner
             {
                 // Do nothing
             }
+        }
+
+        private void setNandXImage()
+        {
+            if (variables.mtxUsbMode || mtxDetected)
+            {
+                nTools.setImage(Properties.Resources.mtx);
+            }
+            else
+            {
+                nTools.setImage(Properties.Resources.NANDX);
+            }
+        }
+
+        // NAND-X and Matrix have the same VID/PID, so ask the device which one it is
+        private void detectMtx()
+        {
+            mtxDetected = false;
+            if (!DemoN.DemonDetected)
+            {
+                setNandXImage();
+            }
+
+            Thread detectThread = new Thread(() =>
+            {
+                try
+                {
+                    // The driver may not be ready right after the device is plugged in
+                    bool? result = null;
+                    for (int i = 0; i < 5 && result == null; i++)
+                    {
+                        if (i > 0)
+                        {
+                            Thread.Sleep(200);
+                        }
+                        result = nandx.isMatrix();
+                    }
+
+                    if (result == true)
+                    {
+                        BeginInvoke((Action)(() =>
+                        {
+                            if (device == DEVICE.NAND_X)
+                            {
+                                mtxDetected = true;
+                                if (!DemoN.DemonDetected)
+                                {
+                                    setNandXImage();
+                                }
+                            }
+                        }));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (variables.debugMode) Console.WriteLine(ex.ToString());
+                }
+            });
+            detectThread.IsBackground = true;
+            detectThread.Start();
         }
 
         private void printstartuptext(bool firsttime = false)
@@ -3729,14 +3783,7 @@ namespace JRunner
 
             if (device == DEVICE.NAND_X)
             {
-                if (variables.mtxUsbMode)
-                {
-                    nTools.setImage(Properties.Resources.mtx);
-                }
-                else
-                {
-                    nTools.setImage(Properties.Resources.NANDX);
-                }
+                setNandXImage();
             }
         }
 
@@ -4647,14 +4694,7 @@ namespace JRunner
                 }
                 else if (device == DEVICE.NAND_X)
                 {
-                    if (variables.mtxUsbMode)
-                    {
-                        nTools.setImage(Properties.Resources.mtx);
-                    }
-                    else
-                    {
-                        nTools.setImage(Properties.Resources.NANDX);
-                    }
+                    setNandXImage();
                 }
                 else if (device == DEVICE.XFLASHER_SPI)
                 {
@@ -4716,19 +4756,9 @@ namespace JRunner
                     }
                     else if (e.Device.IdVendor == 0xFFFF && e.Device.IdProduct == 0x004) // NAND-X
                     {
-                        if (!DemoN.DemonDetected)
-                        {
-                            if (variables.mtxUsbMode)
-                            {
-                                nTools.setImage(Properties.Resources.mtx);
-                            }
-                            else
-                            {
-                                nTools.setImage(Properties.Resources.NANDX);
-                            }
-                        }
                         nANDXToolStripMenuItem.Visible = true;
                         device = DEVICE.NAND_X;
+                        detectMtx();
                     }
                     else if (e.Device.IdVendor == 0x11D4 && e.Device.IdProduct == 0x8338) // JR-Programmer
                     {
